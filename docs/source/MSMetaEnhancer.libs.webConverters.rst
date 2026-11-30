@@ -57,6 +57,14 @@ ChEBI
    :undoc-members:
    :show-inheritance:
 
+SRM1950data
+-----------
+
+.. automodule:: MSMetaEnhancer.libs.converters.web.SRM1950data
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 General Web Converter
 ---------------------
 
