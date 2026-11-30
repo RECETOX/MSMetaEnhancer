@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- Added a `PubChemChemicalClasses` web converter querying the PubChem PUG-View service (https://pubchem.ncbi.nlm.nih.gov/)
+  - Returns the PubChem "Chemical Classes" section of a compound as `chemical_classes`: all reported entries, including those of the nested subsections, deduplicated and joined with `;`
+  - Supports `compound_name`, `casno`, `inchi`, `inchikey`, `smiles`, and `pubchemid` as source attributes
+  - Identifiers other than `pubchemid` are resolved to a PubChem CID via the PUG-REST service first, because PUG-View serves the section only by CID; compounds without a "Chemical Classes" section are reported as no data
+  - The throttling moved from `PubChem` into a shared `PubChemThrottling`, so the combined request rate of both PubChem converters stays within the service limit
+
 ## [0.7.0] - 2026-11-09
 
 ### Added

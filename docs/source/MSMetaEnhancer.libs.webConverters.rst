@@ -33,6 +33,14 @@ PubChem
    :undoc-members:
    :show-inheritance:
 
+PubChemChemicalClasses
+----------------------
+
+.. automodule:: MSMetaEnhancer.libs.converters.web.PubChemChemicalClasses
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 BridgeDb
 --------
 
