@@ -1,25 +1,41 @@
+import asyncio
 import json
 from frozendict import frozendict
 
-from MSMetaEnhancer.libs.converters.web.PubChemThrottling import (
-    PUBCHEM_THROTTLER,
-    PubChemThrottling,
-)
 from MSMetaEnhancer.libs.converters.web.WebConverter import WebConverter
+from MSMetaEnhancer.libs.utils.Generic import string_to_seconds
+from MSMetaEnhancer.libs.utils.Errors import UnknownResponse
+from MSMetaEnhancer.libs.utils.Throttler import Throttler
 
 
-class PubChem(PubChemThrottling, WebConverter):
+class PubChem(WebConverter):
     """
     PubChem is the world's largest collection of freely accessible chemical information.
 
     PubChem service: https://pubchem.ncbi.nlm.nih.gov/
+    PUG-View documentation: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+    In addition to chemical identifiers, this converter reports the PubChem "Chemical
+    Classes" section of a compound
+    (https://pubchem.ncbi.nlm.nih.gov/compound/{cid}#section=Chemical-Classes) as the
+    attribute `chemical_classes`. The section is served by the PUG-View service only by
+    CID, so other identifiers are resolved by the already implemented PUG-REST
+    conversions first. All entries reported in the section and in its nested subsections
+    are deduplicated and joined with ";" into the attribute value.
     """
+
+    SECTION_HEADING = "Chemical Classes"
+    """TOCHeading of the section reporting the compound classes."""
+
+    JOIN_SEPARATOR = ";"
+    """Separator used to join all reported entries into the attribute value."""
 
     def __init__(self, session):
         super().__init__(session)
         # service URLs
         self.endpoints = {
-            "PubChem": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/"
+            "PubChem": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/",
+            "PubChemView": "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/",
         }
 
         self.attributes = [
@@ -64,11 +80,15 @@ class PubChem(PubChemThrottling, WebConverter):
             ("pubchemid", "canonical_smiles", "from_pubchemid"),
             ("pubchemid", "isomeric_smiles", "from_pubchemid"),
             ("pubchemid", "inchikey", "from_pubchemid"),
+            ("casno", "chemical_classes", "chemical_classes_from_casno"),
+            ("compound_name", "chemical_classes", "chemical_classes_from_name"),
+            ("inchi", "chemical_classes", "chemical_classes_from_inchi"),
+            ("inchikey", "chemical_classes", "chemical_classes_from_inchikey"),
+            ("pubchemid", "chemical_classes", "chemical_classes_from_pubchemid"),
         ]
         self.create_top_level_conversion_methods(conversions)
 
-        # shared throttler, PubChem is limited to 5 requests per second in total
-        self.throttler = PUBCHEM_THROTTLER
+        self.throttler = Throttler(rate_limit=4)
 
     async def pubchemid_to_hmdbid(self, pubchemid):
         """
@@ -146,6 +166,87 @@ class PubChem(PubChemThrottling, WebConverter):
         args = "inchikey/JSON"
         return await self.call_service(args, "POST", frozendict({"inchikey": inchikey}))
 
+    async def chemical_classes_from_pubchemid(self, pubchemid):
+        """
+        Obtain chemical classes based on given PubChem ID using PubChem PUG-View service
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+        :param pubchemid: given PubChem ID
+        :return: all found data
+        """
+        args = f"{pubchemid}/JSON?heading=Chemical+Classes"
+        async with self.throttler:
+            response = await self.query_the_service("PubChemView", args)
+        if response:
+            entries = self.parse_chemical_classes(response)
+            if entries:
+                return {"chemical_classes": self.JOIN_SEPARATOR.join(entries)}
+        return None
+
+    async def chemical_classes_from_name(self, name):
+        """
+        Convert Chemical name to chemical classes using PubChem services.
+        The name is resolved to a PubChem CID by the existing PubChem conversion,
+        the section itself is obtained from the PUG-View service.
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+        :param name: given Chemical name
+        :return: all found data
+        """
+        result = await self.from_name(name)
+        pubchemid = result.get("pubchemid") if result else None
+        if pubchemid is None:
+            return None
+        return await self.chemical_classes_from_pubchemid(pubchemid)
+
+    async def chemical_classes_from_casno(self, cas_number):
+        """
+        Convert CAS number to chemical classes using PubChem services.
+        The CAS number is resolved to a PubChem CID by the existing PubChem conversion,
+        the section itself is obtained from the PUG-View service.
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+        :param cas_number: given CAS number
+        :return: all found data
+        """
+        result = await self.from_casno(cas_number)
+        pubchemid = result.get("pubchemid") if result else None
+        if pubchemid is None:
+            return None
+        return await self.chemical_classes_from_pubchemid(pubchemid)
+
+    async def chemical_classes_from_inchi(self, inchi):
+        """
+        Convert InChI to chemical classes using PubChem services.
+        The InChI is resolved to a PubChem CID by the existing PubChem conversion,
+        the section itself is obtained from the PUG-View service.
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+        :param inchi: given InChI
+        :return: all found data
+        """
+        result = await self.from_inchi(inchi)
+        pubchemid = result.get("pubchemid") if result else None
+        if pubchemid is None:
+            return None
+        return await self.chemical_classes_from_pubchemid(pubchemid)
+
+    async def chemical_classes_from_inchikey(self, inchikey):
+        """
+        Convert InChiKey to chemical classes using PubChem services.
+        The InChIKey is resolved to a PubChem CID by the existing PubChem conversion,
+        the section itself is obtained from the PUG-View service.
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-view
+
+        :param inchikey: given InChiKey
+        :return: all found data
+        """
+        result = await self.from_inchikey(inchikey)
+        pubchemid = result.get("pubchemid") if result else None
+        if pubchemid is None:
+            return None
+        return await self.chemical_classes_from_pubchemid(pubchemid)
+
     async def call_service(self, args, method, data):
         """
         General method to call PubChem service.
@@ -166,6 +267,78 @@ class PubChem(PubChemThrottling, WebConverter):
             )
         if response:
             return self.parse_attributes(response)
+
+    async def process_request(self, response, url, method):
+        """
+        Redefined parent method with additional adjustment of throttling.
+
+        :param response: given async response
+        :param url: service URL
+        :param method: GET/POST
+        :return: processed response
+        """
+        result = await response.text()
+        if "X-Throttling-Control" in response.headers:
+            sleep_time = self.adjust_throttling(
+                response.headers["X-Throttling-Control"]
+            )
+            if sleep_time:
+                await asyncio.sleep(sleep_time)
+        if response.status == 404 and url.startswith(self.endpoints["PubChemView"]):
+            # PUG-View reports records without the requested section (and unknown
+            # compounds) as 'not found', which means there is no data rather than
+            # an error
+            return None
+        if response.ok:
+            return result
+        else:
+            raise UnknownResponse(
+                f"Unknown response {response.status}:{result} for {method} request on {url}."
+            )
+
+    def adjust_throttling(self, throttling_header):
+        """
+        Adjust current requests rate based on Dynamic Request Throttling provided by PubChem.
+
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/dynamic-request-throttling
+
+        :param throttling_header: header containing current service load info
+        """
+
+        def parse_status(part):
+            value = part.split(": ")[1]
+            return int(value.split(" (")[1][:-2])
+
+        def parse_pubchem_info(header):
+            """
+            Parse PubChem header regarding Dynamic Request Throttling.
+
+            It has the following form of three indicators:
+            Request Count status: Green (0%), Request Time status: Green (0%), WebConverter status: Green (20%)
+
+            :param header: given PubChem header with Throttling info
+            :return: most critical indicator value (maximum of three) with possible complete blacklist indicator
+            """
+            indicators = header.split(",")
+            blocked = False
+            sleep_time = 0
+            if "too many requests per second or blacklisted" in indicators[-1]:
+                blocked = True
+            if "Remaining blocking time" in indicators[-1]:
+                sleep_time = string_to_seconds(indicators[-1].split(": ")[1])
+                blocked = True
+            return {
+                "load": max([parse_status(indicator) for indicator in indicators[:3]]),
+                "blocked": blocked,
+                "sleep_time": sleep_time,
+            }
+
+        status = parse_pubchem_info(throttling_header)
+        if status["blocked"] or status["load"] > 75:
+            self.throttler.decrease_limit()
+        elif status["load"] < 25:
+            self.throttler.increase_limit()
+        return status["sleep_time"]
 
     def parse_attributes(self, response):
         """
@@ -197,3 +370,61 @@ class PubChem(PubChemThrottling, WebConverter):
                             else:
                                 result[att["code"]] = prop["value"]["sval"]
         return result
+
+    def parse_chemical_classes(self, response) -> list[str]:
+        """
+        Parse all chemical class entries from a given PUG-View record response.
+
+        The entries of the "Chemical Classes" section and of all its nested subsections
+        are collected in document order, duplicate entries are removed.
+
+        :param response: given JSON
+        :return: list of all reported chemical class entries
+        """
+        record = json.loads(response).get("Record", {})
+        entries = []
+        for section in record.get("Section", []):
+            entries += self._collect_chemical_classes(section)
+        return list(dict.fromkeys(entries))
+
+    def _collect_chemical_classes(self, section):
+        """
+        Collect chemical class entries from the given section of the table of contents.
+
+        If the section is the "Chemical Classes" section, all entries reported in it and
+        in its subsections are collected, otherwise only its subsections are searched.
+
+        :param section: given section of the table of contents
+        :return: list of reported entries
+        """
+        if not isinstance(section, dict):
+            return []
+        if section.get("TOCHeading") == self.SECTION_HEADING:
+            return self._collect_entries(section)
+        entries = []
+        for subsection in section.get("Section", []):
+            entries += self._collect_chemical_classes(subsection)
+        return entries
+
+    def _collect_entries(self, section):
+        """
+        Collect all string entries reported in the given section and its subsections.
+
+        :param section: given section of the table of contents
+        :return: list of reported entries
+        """
+        entries = []
+        for information in section.get("Information", []):
+            if not isinstance(information, dict):
+                continue
+            for string_with_markup in information.get("Value", {}).get(
+                "StringWithMarkup", []
+            ):
+                if not isinstance(string_with_markup, dict):
+                    continue
+                value = string_with_markup.get("String")
+                if value:
+                    entries.append(value)
+        for subsection in section.get("Section", []):
+            entries += self._collect_entries(subsection)
+        return entries

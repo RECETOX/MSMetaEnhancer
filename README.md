@@ -25,7 +25,6 @@ from MSMetaEnhancer.libs.converters.web import (
     CIR,
     IDSM,
     PubChem,
-    PubChemChemicalClasses,
     BridgeDb,
     Wikidata,
     ChEBI,
@@ -33,7 +32,7 @@ from MSMetaEnhancer.libs.converters.web import (
 from MSMetaEnhancer.libs.converters.compute import RDKit
 from MSMetaEnhancer.libs.utils.ConverterBuilder import ConverterBuilder
 
-ConverterBuilder.register([CTS, CIR, IDSM, PubChem, PubChemChemicalClasses, BridgeDb, Wikidata, ChEBI, RDKit])
+ConverterBuilder.register([CTS, CIR, IDSM, PubChem, BridgeDb, Wikidata, ChEBI, RDKit])
 
 app = Application()
 
@@ -44,7 +43,7 @@ app.load_data('sample.msp', file_format='msp')
 app.curate_metadata()
 
 # specify requested services (these are supported)
-services = ['CTS', 'CIR', 'IDSM', 'PubChem', 'PubChemChemicalClasses', 'BridgeDb', 'Wikidata', 'ChEBI', 'RDKit']
+services = ['CTS', 'CIR', 'IDSM', 'PubChem', 'BridgeDb', 'Wikidata', 'ChEBI', 'RDKit']
 
 # specify requested jobs
 jobs = [('name', 'inchi', 'IDSM'), ('inchi', 'formula', 'IDSM'), ('inchi', 'inchikey', 'IDSM'),
