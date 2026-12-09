@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Added an `SRM1950data` web converter retrieving plasma metabolite concentrations (together with the compound name and the current HMDB id) by `compound_name` or `hmdbid` from the SRM1950 data site (https://srm1950-data.wishartlab.com)
+  - The site provides no search API, so the converter queries the site's compound search, which also serves JSON with the `.json` extension, and reports the fields `concentration` (the "mean ± sd" value as displayed by the site, in `µM`), `compound_name`, and `hmdbid`
+  - The search matches substrings of names and accessions, so only records reporting the searched term exactly are accepted; the site's own `hmdb_id` column uses legacy HMDB numbering and is neither searched nor reported, and records without a HMDB entry (`NA` placeholder) are returned without `hmdbid`
+  - Five-digit `hmdbid` values are zero-padded to the seven-digit accession form before querying, since the site searches the current accessions only and would not match the unpadded pre-2013 IDs; the padding lives in `libs.utils.Generic.pad_hmdb_id` and is shared with the curator
+- Added a `curate_hmdbid` step to the `Curator`, which zero-pads five-digit HMDB ids to the seven-digit accession form (e.g. `HMDB00925` becomes `HMDB0000925`) and runs within `curate_metadata` next to the CAS number fixing
 - Extended the `PubChem` web converter with the PubChem "Chemical Classes" section (https://pubchemdocs.ncbi.nlm.nih.gov/pug-view)
   - Supports `compound_name`, `casno`, `inchi`, `inchikey`, and `pubchemid` as source attributes for the new `chemical_classes` target, which reports all entries of the section including its nested subsections, deduplicated and joined with `;`
   - The section is fetched from the PUG-View service, which serves it only by CID, so other identifiers are resolved by the existing PUG-REST conversions first; compounds without a "Chemical Classes" section are reported as no data

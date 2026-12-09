@@ -9,6 +9,7 @@ from MSMetaEnhancer.libs.converters.web import (
     CTS,
     IDSM,
     PubChem,
+    SRM1950data,
     Wikidata,
 )
 from MSMetaEnhancer.libs.utils.Generic import USER_AGENT
@@ -53,9 +54,10 @@ def test_check_service_handles_request_failures(exception):
 def test_get_base_url():
     assert Monitor.get_base_url(Wikidata(None)) == "https://query.wikidata.org"
 
+
 @pytest.mark.parametrize(
     "converter_class",
-    [BridgeDb, CIR, CTS, ChEBI, IDSM, PubChem, Wikidata],
+    [BridgeDb, CIR, CTS, ChEBI, IDSM, PubChem, SRM1950data, Wikidata],
 )
 def test_run(converter_class):
     converter = converter_class(None)

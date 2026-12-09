@@ -12,6 +12,7 @@ from MSMetaEnhancer.libs.converters.web import (
     BridgeDb,
     Wikidata,
     ChEBI,
+    SRM1950data,
 )
 from MSMetaEnhancer.libs.converters.compute import RDKit
 from MSMetaEnhancer.libs.utils.ConverterBuilder import ConverterBuilder
@@ -21,7 +22,9 @@ from MSMetaEnhancer.libs.converters.compute import __all__ as compute_converters
 
 
 def generate_options():
-    ConverterBuilder.register([CTS, CIR, IDSM, PubChem, BridgeDb, Wikidata, ChEBI, RDKit])
+    ConverterBuilder.register(
+        [CTS, CIR, IDSM, PubChem, BridgeDb, Wikidata, ChEBI, SRM1950data, RDKit]
+    )
 
     jobs = []
     converters = web_converters + compute_converters
