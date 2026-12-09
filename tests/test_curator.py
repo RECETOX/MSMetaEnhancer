@@ -30,6 +30,46 @@ def test_fix_cas_number_leaves_non_cas_input_untouched(cas_number, expected):
     assert Curator().fix_cas_number(cas_number) == expected
 
 
+def test_fix_hmdb_id():
+    curator = Curator()
+    assert curator.fix_hmdb_id("HMDB00925") == "HMDB0000925"
+    assert curator.fix_hmdb_id("HMDB0000925") == "HMDB0000925"
+
+
+@pytest.mark.parametrize(
+    "hmdb_id, expected",
+    [
+        ("HMDB00925", "HMDB0000925"),
+        ("HMDB00003", "HMDB0000003"),
+        ("hmdb00925", "HMDB0000925"),
+        (" HMDB00925 ", "HMDB0000925"),
+        ("HMDB00009250", "HMDB00009250"),
+        ("HMDB0925", "HMDB0925"),
+        ("HMDB", "HMDB"),
+        ("not-an-hmdb-id", "not-an-hmdb-id"),
+        ("", ""),
+        (925, 925),
+        (None, None),
+    ],
+)
+def test_fix_hmdb_id_leaves_other_input_untouched(hmdb_id, expected):
+    assert Curator().fix_hmdb_id(hmdb_id) == expected
+
+
+def test_curate_hmdbid():
+    curator = Curator()
+    curated = curator.curate_hmdbid({"hmdbid": "HMDB00925", "compound_name": "x"})
+    assert curated == {"hmdbid": "HMDB0000925", "compound_name": "x"}
+    # metadata without a HMDB ID is returned unchanged
+    assert curator.curate_hmdbid({"compound_name": "x"}) == {"compound_name": "x"}
+
+
+def test_curate_metadata_fixes_casno_and_hmdbid():
+    curator = Curator()
+    curated = curator.curate_metadata([{"casno": "50782", "hmdbid": "HMDB00925"}])
+    assert curated == [{"casno": "50-78-2", "hmdbid": "HMDB0000925"}]
+
+
 @pytest.mark.parametrize(
     "metadata, validated_metadata, logs_size",
     [

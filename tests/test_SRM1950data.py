@@ -10,6 +10,8 @@ from tests.utils import wrap_with_session
 
 COMPOUND_NAME = "Lithocholic acid"
 HMDB_ID = "HMDB0000761"
+# the pre-2013 five-digit form of HMDB0000761, as clients commonly hold it
+FIVE_DIGIT_HMDB_ID = "HMDB00761"
 LEGACY_HMDB_ID = "HMDB0000003"
 CONCENTRATION = "0.0176 ± 0.0007 µM"
 
@@ -95,6 +97,29 @@ def test_hmdbid_to_concentration():
         wrap_with_session(SRM1950data, "hmdbid_to_concentration", [HMDB_ID])
     )
     assert result == RESULT
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_five_digit_hmdbid_to_concentration():
+    # the site searches the padded accessions only, so the converter pads
+    # the five-digit form before querying
+    result = asyncio.run(
+        wrap_with_session(SRM1950data, "hmdbid_to_concentration", [FIVE_DIGIT_HMDB_ID])
+    )
+    assert result == RESULT
+
+
+def test_concentration_from_hmdbid_pads_five_digit_ids(monkeypatch):
+    searched = []
+    converter = SRM1950data(None)
+
+    async def fake_from_search(term, by_hmdbid=False):
+        searched.append((term, by_hmdbid))
+        return None
+
+    monkeypatch.setattr(converter, "_from_search", fake_from_search)
+    asyncio.run(converter.concentration_from_hmdbid(FIVE_DIGIT_HMDB_ID))
+    assert searched == [(HMDB_ID, True)]
 
 
 @pytest.mark.dependency(depends=["test_service_available"])

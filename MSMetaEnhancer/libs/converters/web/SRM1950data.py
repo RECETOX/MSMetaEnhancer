@@ -11,6 +11,7 @@ import json
 from urllib.parse import quote_plus
 
 from MSMetaEnhancer.libs.converters.web.WebConverter import WebConverter
+from MSMetaEnhancer.libs.utils.Generic import pad_hmdb_id
 
 
 class SRM1950data(WebConverter):
@@ -33,6 +34,11 @@ class SRM1950data(WebConverter):
     and reporting alike. Compounds that the service reports without a HMDB
     entry, mostly lipid names, carry the placeholder `NA` instead and are
     returned without `hmdbid`.
+
+    Clients often hold the five-digit HMDB IDs of the pre-2013 numbering,
+    which are the current accessions without the zero padding. Those IDs are
+    padded to seven digits before querying, so `HMDB00761` is searched as
+    `HMDB0000761` like in the rest of the library.
     """
 
     UNIT = "µM"
@@ -71,6 +77,7 @@ class SRM1950data(WebConverter):
         """
         Convert HMDB ID to the compound concentration using SRM1950 data.
 
+        Five-digit IDs are padded to the seven-digit form before querying.
         The service searches its records by their current HMDB accession
         (`actual_hmdb_id`), legacy accessions (its `hmdb_id` column) are not
         found and are reported as no data.
@@ -78,7 +85,7 @@ class SRM1950data(WebConverter):
         :param hmdbid: given HMDB ID (e.g. 'HMDB0000761')
         :return: concentration together with compound name and HMDB ID
         """
-        return await self._from_search(hmdbid, by_hmdbid=True)
+        return await self._from_search(pad_hmdb_id(hmdbid), by_hmdbid=True)
 
     async def _from_search(self, term, by_hmdbid=False):
         """

@@ -67,7 +67,8 @@ class Application:
         """
         Updates metadata by curation process.
 
-        This includes e.g. normalisation of CAS numbers.
+        This includes e.g. normalisation of CAS numbers and padding of
+        five-digit HMDB IDs to the seven-digit accession form.
         """
         curated_metadata = Curator().curate_metadata(self.data.get_metadata())
         self.data.fuse_metadata(curated_metadata)

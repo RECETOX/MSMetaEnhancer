@@ -42,7 +42,7 @@ app = Application()
 # import your .msp file
 app.load_data('sample.msp', file_format='msp')
 
-# curate given metadata (e.g. fix CAS numbers)
+# curate given metadata (e.g. fix CAS numbers, pad five-digit HMDB IDs)
 app.curate_metadata()
 
 # specify requested services (these are supported)
