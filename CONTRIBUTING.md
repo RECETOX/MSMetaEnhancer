@@ -52,15 +52,15 @@ The MSMetaEnhancer system consists of several key components:
    - `WebConverter`: Base class for web-based API services
    - `ComputeConverter`: Base class for local computation services
 
-2. **Job System**: 
+2. **Job System**:
    - `Job`: Represents a conversion task (source → target using specific converter)
    - Jobs are defined as tuples: `(source_attribute, target_attribute, converter_name)`
 
-3. **Converter Builder**: 
+3. **Converter Builder**:
    - Automatically discovers and instantiates available converters
    - Manages both web and compute converters
 
-4. **Dynamic Method Creation**: 
+4. **Dynamic Method Creation**:
    - Converters automatically generate methods like `compound_name_to_inchi()`
    - Based on the conversions list defined in each converter
 
@@ -80,50 +80,50 @@ from MSMetaEnhancer.libs.converters.web.WebConverter import WebConverter
 class MyService(WebConverter):
     """
     Brief description of what your service does.
-    
+
     Service URL: https://example.com/api
     """
-    
+
     def __init__(self, session):
         super().__init__(session)
-        
+
         # Define the service endpoints
         self.endpoints = {
             'MyService': 'https://api.example.com/v1/'
         }
-        
+
         # Define the conversions this service supports
         conversions = [
             ('source_attr', 'target_attr', 'conversion_method'),
             # Add more conversions as needed
         ]
         self.create_top_level_conversion_methods(conversions)
-        
+
         # Add rate limiting if needed (optional)
         # self.throttler = Throttler(rate_limit=5)  # 5 requests per second
-        
+
     async def conversion_method(self, input_data):
         """
         Implement the actual conversion logic.
-        
+
         :param input_data: The input data to convert
         :return: Dictionary with converted data
         """
         # Build the API request
         args = f'endpoint/{input_data}'
-        
+
         # Make the request (with throttling if configured)
         response = await self.query_the_service('MyService', args)
-        
+
         # Parse and return the result
         if response:
             return self.parse_response(response)
         return {}
-        
+
     def parse_response(self, response):
         """
         Parse the API response and extract relevant data.
-        
+
         :param response: Raw API response
         :return: Dictionary with parsed data
         """
@@ -180,21 +180,21 @@ class MyComputeService(ComputeConverter):
     """
     Description of your compute service.
     """
-    
+
     def __init__(self):
         super().__init__()
-        
+
         # Define the conversions this service supports
         conversions = [
             ('source_attr', 'target_attr', 'conversion_method'),
             # Add more conversions as needed
         ]
         self.create_top_level_conversion_methods(conversions, asynch=False)
-        
+
     def conversion_method(self, input_data):
         """
         Implement the computation logic.
-        
+
         :param input_data: The input data to process
         :return: Dictionary with computed data
         """
@@ -225,7 +225,7 @@ Add a new method to the existing converter class:
 async def new_conversion_method(self, input_data):
     """
     Description of what this conversion does.
-    
+
     :param input_data: Input data
     :return: Converted data
     """
@@ -291,3 +291,20 @@ These templates include:
 - Error handling patterns
 - Documentation structure
 - Test structure and mocking examples
+
+## Making a release
+
+Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html): new functionality gets a *minor* bump, bug fixes a *patch* bump. The [changelog](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), so every pull request records its changes under the `## Unreleased` heading while the release itself only dates that material.
+
+The version number is declared in `pyproject.toml` only. `uv.lock` carries a copy of it, so it must be refreshed with `uv lock` whenever the version (or a dependency) changes - CI installs with `uv sync --frozen` and fails when the two disagree.
+
+To prepare and publish a release of version `X.Y.Z`:
+
+1. branch off the latest `main`, with all changes meant for the release already merged;
+1. insert a `## [X.Y.Z] - YYYY-MM-DD` heading below the `## Unreleased` heading of `CHANGELOG.md`, so the collected entries become the notes of the new version;
+1. set `version = "X.Y.Z"` in `pyproject.toml` and refresh the lockfile with `uv lock`;
+1. verify the release with `uv run pytest` and `uv build`;
+1. open a pull request (e.g. `prepare-X.Y.Z-release`) and merge it into `main`;
+1. create a GitHub release on the merge commit with the tag `vX.Y.Z`, reusing the changelog section as the release notes;
+1. publishing the release triggers the `Publish` workflow, which builds the sdist and wheel with `uv build` and uploads them to PyPI - no manual upload is needed;
+1. confirm the release by installing it from PyPI (`pip install msmetaenhancer==X.Y.Z`) and checking that the [documentation](https://msmetaenhancer.readthedocs.io/en/latest/) built.
