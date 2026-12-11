@@ -34,6 +34,22 @@ def test_get_conversions():
     assert ("compound_name", "pubchemid", "BridgeDb") in jobs
 
 
+def test_get_conversions_expose_all_existing_queries():
+    # all conversions which the existing query methods already report must be
+    # exposed as top level functions (issue #199); every reported identifier is
+    # also a queryable source, in addition to compound name searches
+    converter = BridgeDb(None)
+    jobs = converter.get_conversion_functions()
+    sources = set(converter.codes) | {"compound_name"}
+    expected = {
+        (source, target)
+        for source in sources
+        for target in converter.codes
+        if source != target
+    }
+    assert {(source, target) for source, target, _ in jobs} == expected
+
+
 def test_parse_attributes_supports_system_codes():
     converter = BridgeDb(None)
     response = (
