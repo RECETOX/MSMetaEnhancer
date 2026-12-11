@@ -27,6 +27,21 @@ def test_get_conversions():
     assert ("pubchemid", "inchi", "Wikidata") in conversions
     assert ("inchi", "inchikey", "Wikidata") in conversions
     assert ("inchikey", "compound_name", "Wikidata") in conversions
+    assert ("canonical_smiles", "pubchemid", "Wikidata") in conversions
+
+
+def test_get_conversions_expose_all_attributes_as_sources():
+    # every reported attribute is also a source attribute, so all conversions
+    # between the reported attributes are exposed (issue #199)
+    converter = Wikidata(None)
+    conversions = converter.get_conversion_functions()
+    expected = {
+        (source, target)
+        for source in converter.attributes
+        for target in converter.attributes
+        if source != target
+    }
+    assert {(source, target) for source, target, _ in conversions} == expected
 
 
 def test_from_name_queries_wikidata_and_parses_attributes():
@@ -182,6 +197,11 @@ def test_from_casno_keeps_unparsable_input_unchanged():
             "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
             "wdt:P235 ?identifier",
         ),
+        (
+            "from_canonical_smiles",
+            "CC(=O)OC1=CC=CC=C1C(=O)O",
+            "wdt:P233 ?identifier",
+        ),
     ],
 )
 def test_identifier_lookups(method, identifier, query_fragment):
@@ -257,6 +277,7 @@ def test_aspirin_cas_lookup_live():
             "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)",
         ),
         ("from_inchikey", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N"),
+        ("from_canonical_smiles", "CC(=O)OC1=CC=CC=C1C(=O)O"),
     ],
 )
 def test_aspirin_identifier_lookup_live(method, identifier):

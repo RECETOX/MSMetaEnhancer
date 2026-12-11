@@ -65,3 +65,55 @@ def test_get_conversions():
     loop.close()
 
     assert ("inchi", "iupac_name", "IDSM") in jobs
+
+
+def test_get_conversions_expose_all_existing_queries():
+    # all conversions which the existing query methods already report must be
+    # exposed as top level functions (issue #199); 'from_name', 'from_inchi' and
+    # 'from_smiles' return all attributes and 'iupac_name_to_inchi' is itself a
+    # top level method
+    jobs = IDSM(None).get_conversion_functions()
+    attributes = {
+        "inchi",
+        "iupac_name",
+        "inchikey",
+        "formula",
+        "canonical_smiles",
+        "isomeric_smiles",
+    }
+    expected = {("compound_name", attribute) for attribute in attributes}
+    expected |= {("inchi", attribute) for attribute in attributes - {"inchi"}}
+    expected |= {("iupac_name", "inchi")}
+    expected |= {("smiles", attribute) for attribute in attributes}
+    expected |= {
+        ("canonical_smiles", attribute)
+        for attribute in attributes - {"canonical_smiles"}
+    }
+    expected |= {
+        ("isomeric_smiles", attribute) for attribute in attributes - {"isomeric_smiles"}
+    }
+    assert {(source, target) for source, target, _ in jobs} == expected
+
+
+ASPIRIN_SMILES = "CC(=O)OC1=CC=CC=C1C(=O)O"
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_smiles_to_inchikey():
+    actual = asyncio.run(
+        wrap_with_session(IDSM, "smiles_to_inchikey", [ASPIRIN_SMILES])
+    )
+    # the canonical SMILES is also reported by isotope labelled compounds, so the
+    # attributes must stem from the compound with the lowest PubChem CID
+    assert actual["inchikey"] == "BSYNRYMUTXBXSQ-UHFFFAOYSA-N"
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_canonical_smiles_to_inchi():
+    actual = asyncio.run(
+        wrap_with_session(IDSM, "canonical_smiles_to_inchi", [ASPIRIN_SMILES])
+    )
+    assert actual["inchi"] == (
+        "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)"
+    )
+    assert actual["formula"] == "C9H8O4"

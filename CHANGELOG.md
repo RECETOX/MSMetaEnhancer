@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.8.0] - 2026-12-11
+
 ### Added
 - Added an `SRM1950data` web converter retrieving plasma metabolite concentrations (together with the compound name and the current HMDB id) by `compound_name` or `hmdbid` from the SRM1950 data site (https://srm1950-data.wishartlab.com)
   - The site provides no search API, so the converter queries the site's compound search, which also serves JSON with the `.json` extension, and reports the fields `concentration` (the "mean ± sd" value as displayed by the site, in `µM`), `compound_name`, and `hmdbid`
@@ -16,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extended the `PubChem` web converter with the PubChem "Chemical Classes" section (https://pubchemdocs.ncbi.nlm.nih.gov/pug-view)
   - Supports `compound_name`, `casno`, `inchi`, `inchikey`, and `pubchemid` as source attributes for the new `chemical_classes` target, which reports all entries of the section including its nested subsections, deduplicated and joined with `;`
   - The section is fetched from the PUG-View service, which serves it only by CID, so other identifiers are resolved by the existing PUG-REST conversions first; compounds without a "Chemical Classes" section are reported as no data
+- Exposed the conversion paths which the existing converter queries already report but which were not registered as top level functions
+  - The `PubChem` name search already returns `pubchemid`, so `compound_name` is now also a source attribute for `pubchemid`; this also makes the `pubchemid_to_hmdbid` conversion reachable from names, CAS numbers, InChI and InChIKey
+  - The `Wikidata` converter now resolves `canonical_smiles` (property `P233`) with the existing identifier lookup, so SMILES is now also a source attribute and not merely a reported one
+  - `IDSM` and `BridgeDb` already exposed every conversion of their existing queries; tests now pin that every attribute reported by a converter's query methods is exposed as a conversion
+- Added `from_smiles` conversions to the `PubChem` and `IDSM` converters, obtaining all reported attributes from a SMILES, registered for the `smiles`, `canonical_smiles`, and `isomeric_smiles` source attributes (following the `RDKit` converter's vocabulary)
+  - `PubChem` submits the SMILES to the PUG-REST structure search (`smiles/JSON`), which standardizes it, so both the canonical and the isomeric form are resolved
+  - `IDSM` matches the SMILES against the reported canonical and isomeric forms; the canonical SMILES is not unique (isotope labelled compounds report the same structure), so the attributes of the matching compound with the lowest PubChem CID are reported
+
+### Changed
+- Documented the release process in `CONTRIBUTING.md`: where the version is declared, how `uv.lock` is refreshed, and that publishing a GitHub release tagged `vX.Y.Z` triggers the PyPI publication
 
 ## [0.7.0] - 2026-11-09
 

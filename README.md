@@ -115,7 +115,7 @@ with `uv sync --frozen` and therefore fails if the two are out of sync.
 
 We appreciate contributions - feel free to open an issue on our repository, create your own fork, work on the problem and post a PR.
 Please add your contributions to the [changelog](CHANGELOG.md) and to adhere to the [versioning](https://semver.org/spec/v2.0.0.html).
-For more information see [here](CONTRIBUTING.md).
+For more information see [here](CONTRIBUTING.md); the steps for cutting a release (version bump, changelog, PyPI publishing) are described [here](CONTRIBUTING.md#making-a-release).
 
 #### Testing
 

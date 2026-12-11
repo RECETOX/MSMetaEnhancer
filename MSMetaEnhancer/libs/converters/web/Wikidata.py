@@ -12,6 +12,10 @@ class Wikidata(WebConverter):
     Convert compound names, identifiers, and structures using Wikidata.
 
     Wikidata Query Service: https://query.wikidata.org/
+
+    Every reported attribute is also a source attribute: identifiers are resolved
+    by their Wikidata property, names by the entity search, so all attributes are
+    both available as outputs and usable as inputs of the conversions.
     """
 
     attributes = (
@@ -27,6 +31,7 @@ class Wikidata(WebConverter):
         "pubchemid": "P662",
         "inchi": "P234",
         "inchikey": "P235",
+        "canonical_smiles": "P233",
     }
 
     def __init__(self, session):
@@ -39,6 +44,7 @@ class Wikidata(WebConverter):
             "pubchemid": "from_pubchemid",
             "inchi": "from_inchi",
             "inchikey": "from_inchikey",
+            "canonical_smiles": "from_canonical_smiles",
         }
         conversions = [
             (source, target, method)
@@ -133,6 +139,9 @@ class Wikidata(WebConverter):
 
     async def from_inchikey(self, inchikey):
         return await self.from_identifier("inchikey", inchikey)
+
+    async def from_canonical_smiles(self, canonical_smiles):
+        return await self.from_identifier("canonical_smiles", canonical_smiles)
 
     async def from_identifier(self, attribute, value):
         property_id = self.identifier_properties[attribute]

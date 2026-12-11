@@ -43,6 +43,22 @@ class IDSM(WebConverter):
             ("inchi", "formula", "from_inchi"),
             ("inchi", "canonical_smiles", "from_inchi"),
             ("inchi", "isomeric_smiles", "from_inchi"),
+            ("smiles", "inchi", "from_smiles"),
+            ("smiles", "iupac_name", "from_smiles"),
+            ("smiles", "inchikey", "from_smiles"),
+            ("smiles", "formula", "from_smiles"),
+            ("smiles", "canonical_smiles", "from_smiles"),
+            ("smiles", "isomeric_smiles", "from_smiles"),
+            ("canonical_smiles", "inchi", "from_smiles"),
+            ("canonical_smiles", "iupac_name", "from_smiles"),
+            ("canonical_smiles", "inchikey", "from_smiles"),
+            ("canonical_smiles", "formula", "from_smiles"),
+            ("canonical_smiles", "isomeric_smiles", "from_smiles"),
+            ("isomeric_smiles", "inchi", "from_smiles"),
+            ("isomeric_smiles", "iupac_name", "from_smiles"),
+            ("isomeric_smiles", "inchikey", "from_smiles"),
+            ("isomeric_smiles", "formula", "from_smiles"),
+            ("isomeric_smiles", "canonical_smiles", "from_smiles"),
         ]
         self.create_top_level_conversion_methods(conversions)
 
@@ -130,6 +146,44 @@ class IDSM(WebConverter):
         """
         return await self.call_service(query)
 
+    @escape_single_quotes
+    async def from_smiles(self, smiles):
+        """
+        Convert SMILES to all possible attributes using IDSM service
+
+        The SMILES is matched against the reported canonical and isomeric forms,
+        so only compounds reporting the searched string exactly are found.
+        Canonical SMILES are not unique per compound - e.g. isotope labelled
+        variants report the same structure -, so the attributes of the matching
+        compound with the lowest PubChem CID are reported.
+
+        :param smiles: given SMILES
+        :return: all found data
+        """
+        query = f"""
+        SELECT DISTINCT ?value ?type
+        FROM pubchem:compound FROM pubchem:inchikey FROM descriptor:compound
+        WHERE
+        {{
+          {{ SELECT ?compound WHERE {{
+              ?compound sio:SIO_000008 [
+                rdf:type ?stype;
+                sio:SIO_000300 '{smiles}' ].
+              VALUES ?stype {{ sio:CHEMINF_000376 sio:CHEMINF_000379 }}
+            }}
+            ORDER BY xsd:integer(STRAFTER(STR(?compound), "CID"))
+            LIMIT 1 }}
+          VALUES ?type {{
+            sio:CHEMINF_000396 sio:CHEMINF_000382
+            sio:CHEMINF_000399 sio:CHEMINF_000335
+            sio:CHEMINF_000376 sio:CHEMINF_000379 }}
+          ?compound sio:SIO_000008 [
+            rdf:type ?type;
+            sio:SIO_000300 ?value ].
+        }}
+        """
+        return await self.call_service(query)
+
     async def call_service(self, query):
         """
         General method to call IDSM service.
@@ -158,7 +212,7 @@ class IDSM(WebConverter):
         :return: all parsed data
         """
         response_json = eval(response)
-        result = dict()
+        result = {}
 
         for prop in response_json["results"]["bindings"]:
             identifier = prop["type"]["value"].rsplit("/", 1)[-1]

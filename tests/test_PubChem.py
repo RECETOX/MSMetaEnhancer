@@ -412,6 +412,33 @@ def test_get_conversions():
     loop.close()
 
     assert ("inchi", "iupac_name", "PubChem") in jobs
+    assert ("compound_name", "pubchemid", "PubChem") in jobs
+
+
+def test_get_conversions_expose_all_existing_queries():
+    # all conversions which the existing query methods already report must be
+    # exposed as top level functions (issue #199)
+    jobs = PubChem(None).get_conversion_functions()
+    attributes = {
+        "inchi",
+        "inchikey",
+        "iupac_name",
+        "formula",
+        "canonical_smiles",
+        "isomeric_smiles",
+        "pubchemid",
+    }
+    sources = {"casno", "compound_name", "inchi", "inchikey", "pubchemid"}
+    smiles_sources = {"smiles", "canonical_smiles", "isomeric_smiles"}
+    expected = {
+        (source, target)
+        for source in sources | smiles_sources
+        for target in attributes
+        if source != target
+    }
+    expected |= {(source, "chemical_classes") for source in sources}
+    expected.add(("pubchemid", "hmdbid"))
+    assert {(source, target) for source, target, _ in jobs} == expected
 
 
 @pytest.mark.parametrize(
@@ -480,6 +507,45 @@ def test_convert_casno_to_inchikey():
 
     actual = asyncio.run(wrap_with_session(PubChem, "casno_to_inchikey", [cas_number]))
     assert actual["inchikey"] == expected
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_compound_name_to_pubchemid():
+    actual = asyncio.run(
+        wrap_with_session(PubChem, "compound_name_to_pubchemid", [ACETAMINOPHEN_NAME])
+    )
+    assert actual["pubchemid"] == ACETAMINOPHEN_ID
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_smiles_to_inchikey():
+    # the structure search standardizes the SMILES, so the canonical form resolves
+    actual = asyncio.run(
+        wrap_with_session(PubChem, "smiles_to_inchikey", ["CC(=O)OC1=CC=CC=C1C(=O)O"])
+    )
+    assert actual["inchikey"] == "BSYNRYMUTXBXSQ-UHFFFAOYSA-N"
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_canonical_smiles_to_pubchemid():
+    actual = asyncio.run(
+        wrap_with_session(
+            PubChem, "canonical_smiles_to_pubchemid", ["CC(=O)NC1=CC=C(C=C1)O"]
+        )
+    )
+    assert actual["pubchemid"] == ACETAMINOPHEN_ID
+
+
+@pytest.mark.dependency(depends=["test_service_available"])
+def test_convert_isomeric_smiles_to_inchikey():
+    actual = asyncio.run(
+        wrap_with_session(
+            PubChem,
+            "isomeric_smiles_to_inchikey",
+            ["C[C@@H]1CC[C@H]([C@@H](C1)O)C(C)C"],
+        )
+    )
+    assert actual["inchikey"] == "NOOLISFMXDJSKH-KXUCPTDWSA-N"
 
 
 @pytest.mark.dependency()

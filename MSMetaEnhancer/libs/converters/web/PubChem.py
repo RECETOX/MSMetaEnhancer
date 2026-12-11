@@ -62,6 +62,7 @@ class PubChem(WebConverter):
             ("compound_name", "formula", "from_name"),
             ("compound_name", "canonical_smiles", "from_name"),
             ("compound_name", "isomeric_smiles", "from_name"),
+            ("compound_name", "pubchemid", "from_name"),
             ("inchi", "inchikey", "from_inchi"),
             ("inchi", "iupac_name", "from_inchi"),
             ("inchi", "formula", "from_inchi"),
@@ -80,6 +81,25 @@ class PubChem(WebConverter):
             ("pubchemid", "canonical_smiles", "from_pubchemid"),
             ("pubchemid", "isomeric_smiles", "from_pubchemid"),
             ("pubchemid", "inchikey", "from_pubchemid"),
+            ("smiles", "inchi", "from_smiles"),
+            ("smiles", "inchikey", "from_smiles"),
+            ("smiles", "iupac_name", "from_smiles"),
+            ("smiles", "formula", "from_smiles"),
+            ("smiles", "canonical_smiles", "from_smiles"),
+            ("smiles", "isomeric_smiles", "from_smiles"),
+            ("smiles", "pubchemid", "from_smiles"),
+            ("canonical_smiles", "inchi", "from_smiles"),
+            ("canonical_smiles", "inchikey", "from_smiles"),
+            ("canonical_smiles", "iupac_name", "from_smiles"),
+            ("canonical_smiles", "formula", "from_smiles"),
+            ("canonical_smiles", "isomeric_smiles", "from_smiles"),
+            ("canonical_smiles", "pubchemid", "from_smiles"),
+            ("isomeric_smiles", "inchi", "from_smiles"),
+            ("isomeric_smiles", "inchikey", "from_smiles"),
+            ("isomeric_smiles", "iupac_name", "from_smiles"),
+            ("isomeric_smiles", "formula", "from_smiles"),
+            ("isomeric_smiles", "canonical_smiles", "from_smiles"),
+            ("isomeric_smiles", "pubchemid", "from_smiles"),
             ("casno", "chemical_classes", "chemical_classes_from_casno"),
             ("compound_name", "chemical_classes", "chemical_classes_from_name"),
             ("inchi", "chemical_classes", "chemical_classes_from_inchi"),
@@ -108,7 +128,7 @@ class PubChem(WebConverter):
 
         if len(hmdbids) != 0:
             return {"hmdbid": hmdbids[0]}
-        return dict()
+        return {}
 
     async def from_pubchemid(self, pubchemid):
         """
@@ -165,6 +185,20 @@ class PubChem(WebConverter):
         """
         args = "inchikey/JSON"
         return await self.call_service(args, "POST", frozendict({"inchikey": inchikey}))
+
+    async def from_smiles(self, smiles):
+        """
+        Convert SMILES to all possible attributes using PubChem service
+        The SMILES is submitted to the PUG-REST structure search, which
+        standardizes it, so both the canonical and the isomeric form of a
+        compound are resolved.
+        More info: https://pubchemdocs.ncbi.nlm.nih.gov/pug-rest
+
+        :param smiles: given SMILES
+        :return: all found data
+        """
+        args = "smiles/JSON"
+        return await self.call_service(args, "POST", frozendict({"smiles": smiles}))
 
     async def chemical_classes_from_pubchemid(self, pubchemid):
         """
@@ -350,7 +384,7 @@ class PubChem(WebConverter):
         :return: all parsed data
         """
         response_json = json.loads(response)
-        result = dict()
+        result = {}
 
         if "PC_Compounds" in response_json:
             if len(response_json["PC_Compounds"]) > 0:
